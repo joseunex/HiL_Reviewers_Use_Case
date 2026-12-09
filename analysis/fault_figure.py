@@ -33,7 +33,7 @@ ax.plot(rep['t'], rep['T'], color='#1f77b4', linewidth=1.3, label='Median-recove
 ax.axvline(rep['ready'], color='#2ca02c', linestyle='--', linewidth=0.9, label='Restarted CEP ready')
 ax.axhline(80, color='#1f77b4', linestyle=':', linewidth=0.6); ax.axhline(79, color='#ff9800', linestyle=':', linewidth=0.6)
 ax.set_xlim(-60, 300); ax.set_xlabel('Time from the fault (s)'); ax.set_ylabel('Reactor temperature (°C)')
-ax.set_title('Temporary CEP outage and automatic recovery (5 nodes, 5 repetitions)')
+ax.set_title('Temporary CEP outage and recovery (5 nodes, 5 repetitions)')
 ax.legend(loc='upper right', ncol=2)
 fig.tight_layout(); fig.savefig(os.path.join(a.out, 'fig_fault_recovery.pdf')); plt.close(fig)
 print('run resaltado:', rep['name'], 'vuelta a la banda a +%.0f s' % rep['back'], '| orden de recuperación:', [(r['name'][-2:], round(r['back'])) for r in runs])

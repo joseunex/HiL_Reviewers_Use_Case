@@ -8,10 +8,11 @@ the tables and figures of Section 7.4 can be regenerated from this folder with t
 
 ```
 data/
-  scalability/            Table 4, Table 5, Figure 10, Figure 11  (Section 7.4.3)
+  scalability/            Table 4, Table 5, Figure 10, Figure 11  (Section 7.4.3) and Table A.1 (Appendix A)
     esc/esc_n<nodes>_r<k>/   5, 100, 250, 500, 1000 and 1500 nodes, 5 runs each, 600 s, CEP limited to 0.1 core
     campana_runs_l180.csv    one row per run, steady-state window = last 180 s of readings of the thermal sensor
     campana_escalas_l180.csv aggregate per scale: median of the five runs and range
+    event_accounting_l180.csv  one row per run: events generated in the window, counted at each stage
   fault_injection/        Figure 12 and the recovery statistics of Section 7.4.4
     fallo/fallo_n0005_r<k>/  5 nodes, 5 runs, 420 s, CEP scaled to zero replicas at 150 s for 60 s
     campana_caidas_w120.csv  one row per run with the recovery statistics (outage, peak, return to the band)
@@ -50,17 +51,34 @@ The exports of the background-sensor topic (`C`) and the full logs of the broker
 not included (15 GB in total); they are available from the authors on request. The exploratory runs at 2000 nodes
 and the runs discarded because of bench failures are not part of the paper and are not included either.
 
+## Event accounting (Appendix A)
+
+`scalability/event_accounting_l180.csv` has one row per scalability run with the events generated in the steady-state
+window, followed one by one from their source to the CEP through the identifier of the source and the sequence number.
+For the background sensors it gives `published`, `delivered_to_fog`, `received_cep`, `lost_in_mqtt` (published and
+never received at the CEP ingress), `rejected_late` (rejected on arrival by the lateness window), `evicted_overflow`
+(evicted from the ingress buffer), `processed` and `pct_processed`. The `thermal_*` columns give the same counts for
+the readings of the thermal sensor, and `duplicates` the events seen more than once at any stage. Table A.1 summarizes
+the columns of the background sensors, and the CEP drops of Table 5 are `rejected_late + evicted_overflow` of both
+kinds of source. The columns `drop_late` and `drop_overflow` of `campana_runs_l180.csv` are the counters of the CEP,
+which count the drops as they occur in the window.
+
+The file was written by `analysis/event_accounting.py` from the complete logs of the 30 runs, which are part of the
+material that is not included here (see above).
+
 ## Regenerating the tables and figures
 
 From the root of the repository (Python 3 with pandas, numpy and matplotlib):
 
 ```
 python3 analysis/aggregate_campaign.py data/scalability --last 180            # per-run summaries, Tables 4 and 5
-python3 analysis/paper_figures.py --out figures --tablas figures/tables.tex   # Figures 10 and 11, Tables 4 and 5 in LaTeX
+python3 analysis/paper_figures.py --out figures --tablas figures/tables.tex   # Figures 10 and 11, Tables 4, 5 and A.1 in LaTeX
 python3 analysis/aggregate_campaign.py data/fault_injection --warmup 120      # recovery statistics of Section 7.4.4
 python3 analysis/fault_figure.py data/fault_injection --out figures           # Figure 12
 python3 analysis/aggregate_campaign.py data/parameter_sensitivity --warmup 120  # 100-node rows of Table 6
 python3 analysis/aggregate_campaign.py data/parameter_sensitivity --warmup 0    # 500-node rows of Table 6 (whole run)
+python3 analysis/thermal_model_sensitivity.py data/scalability/esc figures/thermal_model_sensitivity.csv   # sensitivity of the thermal model (supplementary material)
+python3 analysis/code_breakdown.py . --markdown CODE_BREAKDOWN.md              # generated and hand-written code (Section 8)
 ```
 
 `aggregate_campaign.py` uses the cached summaries when they exist; add `--force` to recompute them from the raw files.

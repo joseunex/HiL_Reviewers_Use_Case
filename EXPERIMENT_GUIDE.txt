@@ -135,8 +135,8 @@ in config.json. None of them requires a rebuild.
                manifest is set to NODOS - 1. Paper: 5, 100, 250, 500, 1000
                and 1500. Without NODOS the manifest value is used.
   CEP_CPU      CPU limit of the CEP container (requests = limits), e.g. 100m
-               = 0.1 core, the value used in the paper to emulate a CEP on a
-               resource-constrained device. Without CEP_CPU there is no limit.
+               = 0.1 core, the value used in the paper to observe the pipeline
+               from light load to saturation. Without CEP_CPU there is no limit.
   CEP_W_MS     Lateness window W in ms (default 5000).
   CEP_H_MS     Reorder hold H in ms (default 50).
   CEP_MAX      Capacity of the reorder buffer per topic, in events (default 2000).

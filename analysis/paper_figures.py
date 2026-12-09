@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Figures and tables of the scalability study of the paper (Section 7.4.3): Table 4 (per-segment latencies), Table 5
-(control fidelity and CEP drops), Figure 10 (reactor temperature) and Figure 11 (resources), in the steady-state
-window (last 180 s of each run) of the six scales. It also draws a latency figure (fig_scal_latency.pdf) that the paper
-does not use. The CEP drops come from its per-second statistics; if a run has none in the window (rotated log) they are
-approximated with the cumulative counters carried by each CEP command (topic B).
+(control fidelity and CEP drops), Table A.1 (event accounting), Figure 10 (reactor temperature) and Figure 11
+(resources), in the steady-state window (last 180 s of each run) of the six scales. It also draws a latency figure
+(fig_scal_latency.pdf) that the paper does not use. The CEP drops of Table 5 and the counts of Table A.1 come from the
+event accounting of each run (event_accounting_l180.csv in the data folder, written by event_accounting.py from the
+complete logs): the drops are the events generated in the window that the CEP rejected or evicted, from every source.
+The per-second counters of the CEP (drop_late, drop_overflow), which count the drops as they occur, are written as
+comment lines; if a run has none in the window (rotated log) they are approximated with the cumulative counters
+carried by each CEP command (topic B).
 Requires the per-run summaries of aggregate_campaign.py --last 180 (campana_runs_l180.csv in the data folder).
 Usage: python3 analysis/paper_figures.py --out <folder> [--tablas <file.tex>] [--data data/scalability]
 The LaTeX comment lines written with the tables are in Spanish (runs per scale, cycles, ranges, resources)."""
@@ -91,12 +95,18 @@ def main():
         df = pd.read_csv(os.path.join(camp, f'campana_runs_{w}.csv')); df = df[(df['serie'] == 'esc') & (df['nodos'] == n)].copy()
         df['camp'] = camp; summ.append(df)
     summ = pd.concat(summ, ignore_index=True); summ['nodos'] = summ['nodos'].astype(int)
-    # descartes totales en la ventana (late + overflow); aproximación por las órdenes si faltan las estadísticas
-    summ['drops'] = summ['drop_late'] + summ['drop_overflow']; aprox = []
+    # contadores del CEP en la ventana (late + overflow), que cuentan los descartes cuando ocurren; aproximación por las
+    # órdenes si faltan las estadísticas. Solo se escriben como comentario
+    summ['drops_counters'] = summ['drop_late'] + summ['drop_overflow']; aprox = []
     for i, r in summ.iterrows():
-        if np.isnan(r['drops']):
-            late, over = drops_from_commands(os.path.join(r['camp'], 'esc', r['run']), VEN[os.path.join(r['camp'], 'esc', r['run'])]['sensor'])
-            summ.loc[i, 'drop_late'], summ.loc[i, 'drop_overflow'], summ.loc[i, 'drops'] = late, over, late + over; aprox.append(r['run'])
+        if np.isnan(r['drops_counters']):
+            late, over = drops_from_commands(os.path.join(r['camp'], 'esc', r['run']), ag.ventana_final(os.path.join(r['camp'], 'esc', r['run']), 180)['sensor'])
+            summ.loc[i, 'drop_late'], summ.loc[i, 'drop_overflow'], summ.loc[i, 'drops_counters'] = late, over, late + over; aprox.append(r['run'])
+    # recuento de eventos de cada run (Apéndice A): los descartes de la Tabla 5 son los eventos generados en la ventana
+    # que el CEP rechazó o desalojó, de todas las fuentes (sensores de fondo y sensor térmico)
+    acc = pd.read_csv(os.path.join(a.data, 'event_accounting_l180.csv'))
+    acc['drops'] = acc['rejected_late'] + acc['evicted_overflow'] + acc['thermal_rejected_late'] + acc['thermal_evicted_overflow']
+    summ = summ.merge(acc.drop(columns=['nodes']), on='run', how='left', validate='one_to_one')
     rep = {}
     for n in scales:
         g = summ[summ['nodos'] == n].sort_values('TOB_pct'); rep[n] = os.path.join(SRC[n][0], 'esc', g.iloc[len(g) // 2]['run'])
@@ -194,15 +204,27 @@ def main():
         L.append(f'% rangos med {k}: ' + '; '.join(f'{n}: {medrange(k + "_med", n)}' for n in scales))
         L.append(f'% rangos P95 {k}: ' + '; '.join(f'{n}: {medrange(k + "_p95", n)}' for n in scales))
     L.append('% llegada al Fog de las lecturas del ClosedLoopSensor (t_rcv_fog - tg, mediana, ms): ' + '; '.join(f'{n}: {np.nanmedian(fog[n]):.0f} [{np.nanmin(fog[n]):.0f}--{np.nanmax(fog[n]):.0f}]' for n in scales))
-    L.append('% TABLA FIDELIDAD: mediana [min--max], ventana estable; descartes = late + overflow')
+    L.append('% TABLA FIDELIDAD: mediana [min--max], ventana estable; descartes = eventos generados en la ventana que el CEP rechazó o desalojó (recuento de eventos)')
     L.append('\\begin{tabular}{l ' + 'r ' * len(scales) + '}\n\\toprule\n\\textbf{Metric} & ' + ' & '.join(f'\\textbf{{{n} nodes}}' for n in scales) + ' \\\\\n\\midrule')
     L.append('Peak overshoot ($OS$) [$^\\circ$C] & ' + ' & '.join(medrange('OS', n, 2) for n in scales) + ' \\\\')
     L.append('Peak undershoot ($US$) [$^\\circ$C] & ' + ' & '.join(medrange('US', n, 2) for n in scales) + ' \\\\')
     L.append('Time outside band ($TOB$) [\\%] & ' + ' & '.join(medrange('TOB_pct', n, 1) for n in scales) + ' \\\\')
     L.append('CEP ingress drops & ' + ' & '.join(medrange('drops', n) for n in scales) + ' \\\\')
     L.append('\\bottomrule\n\\end{tabular}\n')
-    L.append('% drop_late ventana: ' + '; '.join(f'{n}: {medrange("drop_late", n)}' for n in scales))
-    L.append('% drop_overflow ventana: ' + '; '.join(f'{n}: {medrange("drop_overflow", n)}' for n in scales))
+    # Tabla A.1: eventos de los sensores de fondo generados en la ventana, contados en cada etapa
+    def medr(col, n):
+        v = summ[summ['nodos'] == n][col].dropna()
+        return fmt(v.median()) if v.min() == v.max() else f'{fmt(v.median())} [{fmt(v.min())}--{fmt(v.max())}]'
+    L.append('% TABLA A.1 (recuento de eventos de los sensores de fondo): mediana [min--max]; en cada run publicados = recibidos por el broker = recibidos por el CEP')
+    L.append('\\begin{tabular}{r r r r r r r}\n\\toprule\n & Source & Broker & \\multicolumn{3}{c}{CEP ingress} & Processing \\\\\n\\cmidrule(lr){4-6}')
+    L.append('\\textbf{Nodes} & Published & Received & Received & Rejected on arrival & Evicted from the buffer & Processed \\\\\n\\midrule')
+    for n in scales:
+        L.append(f'{n} & ' + ' & '.join([med('published', n), med('published', n), med('received_cep', n), medr('rejected_late', n), medr('evicted_overflow', n), medr('processed', n)]) + ' \\\\')
+    L.append('\\bottomrule\n\\end{tabular}\n')
+    L.append('% eventos perdidos en MQTT y duplicados, suma de todos los runs: ' + f"{int(summ['lost_in_mqtt'].sum())} y {int(summ['duplicates'].sum())}")
+    L.append('% lecturas del sensor térmico rechazadas en cada run de 1500 nodos: ' + ', '.join(str(int(v)) for v in summ[summ['nodos'] == 1500].sort_values('run')['thermal_rejected_late']))
+    L.append('% contadores del CEP, drop_late en la ventana: ' + '; '.join(f'{n}: {medrange("drop_late", n)}' for n in scales))
+    L.append('% contadores del CEP, drop_overflow en la ventana: ' + '; '.join(f'{n}: {medrange("drop_overflow", n)}' for n in scales))
     L.append('% descartes aproximados por las órdenes (sin estadísticas del CEP en la ventana): ' + (', '.join(aprox) if aprox else 'ninguno'))
     L.append('% eventos recibidos en la ventana ~ nodos x 180: ' + '; '.join(f'{n}: {n * 180:,}' for n in scales))
     summ['util_pct'] = summ['cep_util_med'] * 100

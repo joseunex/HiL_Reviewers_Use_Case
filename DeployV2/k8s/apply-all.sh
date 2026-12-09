@@ -20,8 +20,8 @@ echo "==> Applying Fog services and waiting rollouts"
 kubectl -n "${NS}" apply -f "${DIR}/fogfoga0-fog.manifest.yaml"
 kubectl -n "${NS}" rollout status deploy/fogfoga0-fog
 
-# CEP_CPU=50m|100m|... deliberately limits the CPU of the CEP container (requests = limits) to emulate a CEP
-# deployed on a resource-constrained device (the paper uses CEP_CPU=100m). Without CEP_CPU the CEP has no limits.
+# CEP_CPU=50m|100m|... limits the CPU of the CEP container (requests = limits), so that the pipeline can be observed
+# from light load to saturation (the paper uses CEP_CPU=100m). Without CEP_CPU the CEP has no limits.
 # CEP_W_MS, CEP_H_MS and CEP_MAX set the lateness window W, the reorder hold H and the buffer capacity MAX of the CEP
 # ingress (environment variables CEP_LATENESS_W_MS, CEP_REORDER_HOLD_MS and CEP_REORDER_MAX_EVENTS of the CEP).
 # Without them the defaults of the code apply: W = 5000 ms, H = 50 ms, MAX = 2000 events per topic.
