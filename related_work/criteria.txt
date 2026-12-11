@@ -1,0 +1,28 @@
+------------------------------------------------------------------------------------------
+Search -----------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------
+Database:      Web of Science, All Databases
+Search field:  Topic (title, abstract and keywords)
+Search string: (("hardware-in-the-loop" OR "hardware in the loop") AND ("Internet of Things" OR IoT) AND simulat*)
+Search date:   8 November 2026
+Filters:       none
+Records:       143
+
+
+------------------------------------------------------------------------------------------
+Screening --------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------
+Step 1: Theses and funding records were removed.
+Step 2: Titles were screened. A record was discarded when its title clearly shows that the work does not deal with the hardware-in-the-loop testing or the simulation of an IoT system.
+Step 3: The title and abstract of every remaining record were read. A record was included when it describes physical devices connected to a simulated IoT environment. A record was excluded when it is a review, when hardware-in-the-loop or IoT is only mentioned, when no physical IoT devices are in the loop, when the environment is not a simulated IoT environment, or when the work is already discussed in Section 2.
+
+
+------------------------------------------------------------------------------------------
+Result -----------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------
+Records retrieved:                         143
+Removed in step 1:                          16
+Discarded in step 2:                        55
+Screened in step 3:                         72
+Excluded in step 3:                         48
+Included (additional relevant works):       24
